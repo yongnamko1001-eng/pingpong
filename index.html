@@ -1,0 +1,2471 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>탁구 토너먼트 관리 시스템</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        
+        /* 네이버 컬러 스키마 - CSS 변수 최소화 */
+        :root {
+            --green: #03c75a;
+            --green-hover: #02b351;
+            --green-light: #e8f5e8;
+            --gray: #f5f5f5;
+            --border: #e0e0e0;
+            --text: #333;
+            --text-light: #666;
+        }
+        
+        .card {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .btn {
+            background: var(--green);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 12px 16px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            touch-action: manipulation;
+        }
+        
+        .btn:hover { background: var(--green-hover); }
+        
+        .btn-secondary {
+            background: white;
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+        
+        .btn-secondary:hover { background: var(--gray); }
+        
+        .input {
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 12px;
+            font-size: 16px; /* iOS 줌 방지 */
+            transition: border-color 0.2s;
+            -webkit-appearance: none;
+            appearance: none;
+            min-height: 44px; /* 터치 타겟 */
+        }
+        
+        .input:focus {
+            outline: none;
+            border-color: var(--green);
+            box-shadow: 0 0 0 2px rgba(3,199,90,0.1);
+        }
+        
+        .nav-item {
+            color: var(--text-light);
+            padding: 12px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        
+        .nav-item:hover { background: var(--green-light); color: var(--green); }
+        .nav-item.active { background: var(--green); color: white; }
+        
+        .badge {
+            background: var(--green-light);
+            color: var(--green);
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+        
+        /* 인라인 편집 스타일 */
+        .editable {
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 4px;
+            transition: background-color 0.2s;
+        }
+        
+        .editable:hover {
+            background: var(--green-light);
+        }
+        
+        .editing {
+            background: var(--green-light);
+            border: 1px solid var(--green);
+            border-radius: 4px;
+        }
+        
+        .edit-input {
+            border: none;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 14px;
+            font-weight: 500;
+            background: transparent;
+            min-width: 80px;
+            outline: none;
+        }
+        
+        .edit-select {
+            border: none;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 12px;
+            background: transparent;
+            min-width: 60px;
+            outline: none;
+        }
+        
+        
+        /* 모바일 최적화 */
+        @media (max-width: 768px) {
+            .sidebar { display: none; }
+            .mobile-nav { 
+                display: flex;
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                background: white;
+                border-top: 1px solid var(--border);
+                z-index: 1000;
+            }
+            .mobile-nav-item {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                padding: 6px 2px;
+                color: var(--text-light);
+                cursor: pointer;
+                touch-action: manipulation;
+            }
+            .mobile-nav-item.active { color: var(--green); }
+            .mobile-nav-item i { font-size: 18px; margin-bottom: 2px; }
+            .mobile-nav-item span { font-size: 10px; }
+            .content { padding-bottom: 80px; padding: 16px 16px 80px; }
+            .form-mobile { flex-direction: column; gap: 12px; }
+            .form-group { width: 100%; }
+            
+            /* 모바일에서 전체 화면 스크롤 방지 */
+            body { overflow-x: hidden; }
+            .content { overflow-x: hidden; }
+            
+            /* 모바일에서 순위표 스크롤 최적화 */
+            .ranking-scroll-container {
+                -webkit-overflow-scrolling: touch;
+                scroll-behavior: smooth;
+            }
+            
+            /* 모바일에서 조 탭 스크롤 최적화 */
+            .group-tabs-container {
+                -webkit-overflow-scrolling: touch;
+                scroll-behavior: smooth;
+            }
+            
+            /* 모바일에서 순위표 텍스트 한 줄 표시 */
+            .ranking-table th,
+            .ranking-table td {
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                max-width: 80px;
+                font-size: 12px;
+                padding: 8px 4px;
+            }
+            
+            /* 순위표 헤더 특별 처리 */
+            .ranking-table th {
+                font-size: 11px;
+                font-weight: 600;
+                text-align: center;
+            }
+            
+            /* 선수명과 부수는 원래 크기 유지하되 한 줄로 */
+            .ranking-table td:first-child,
+            .ranking-table td:nth-child(2),
+            .ranking-table td:nth-child(3) {
+                font-size: 14px;
+                max-width: 100px;
+            }
+            
+            /* 순위표 전체 최소 너비 조정 */
+            .ranking-table {
+                min-width: 500px;
+            }
+        }
+        
+        @media (min-width: 769px) {
+            .mobile-nav { display: none; }
+            .form-mobile { flex-direction: row; align-items: center; gap: 16px; }
+        }
+        
+        /* 조편성 전용 스타일 */
+        .group-card {
+            background: white;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+            transition: all 0.3s ease;
+        }
+        
+        .group-card:hover {
+            border-color: var(--green);
+            box-shadow: 0 4px 12px rgba(3,199,90,0.1);
+        }
+        
+        .group-card.active {
+            border-color: var(--green);
+            background: var(--green-light);
+        }
+        
+        .player-item {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 12px;
+            margin: 4px 0;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            touch-action: manipulation;
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .player-item:hover {
+            background: var(--green-light);
+            border-color: var(--green);
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(3,199,90,0.15);
+        }
+        
+        .group-option {
+            background: white;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+            touch-action: manipulation;
+            min-height: 60px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .group-option:hover {
+            border-color: var(--green);
+            background: var(--green-light);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(3,199,90,0.2);
+        }
+        
+        .group-option.selected {
+            border-color: var(--green);
+            background: var(--green);
+            color: white;
+        }
+        
+        .drop-zone {
+            min-height: 60px;
+            border: 2px dashed var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+            color: var(--text-light);
+            transition: all 0.3s ease;
+        }
+        
+        .drop-zone.drag-over {
+            border-color: var(--green);
+            background: var(--green-light);
+            color: var(--green);
+        }
+
+        /* 탭 콘텐츠 */
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* 리그전 전용 스타일 */
+        .ranking-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 16px;
+        }
+
+        .ranking-table th,
+        .ranking-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .ranking-table th {
+            background: var(--gray);
+            font-weight: 600;
+            color: var(--text);
+            font-size: 14px;
+        }
+
+        .ranking-table td {
+            font-size: 14px;
+        }
+
+        .ranking-table tbody tr:hover {
+            background: var(--gray);
+        }
+
+        /* 순위 표시 */
+        .rank-1 { color: #ffd700; font-weight: bold; }
+        .rank-2 { color: #c0c0c0; font-weight: bold; }
+        .rank-3 { color: #cd7f32; font-weight: bold; }
+
+        /* 조 탭 스타일 */
+        .group-tab {
+            padding: 12px 20px;
+            border: none;
+            background: none;
+            border-bottom: 2px solid transparent;
+            color: var(--text-light);
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .group-tab.active {
+            border-bottom-color: var(--green) !important;
+            color: var(--green) !important;
+        }
+
+        .group-tab:hover {
+            color: var(--text) !important;
+        }
+
+        /* 조 탭 컨테이너 - 좌우 스크롤 허용 */
+        .group-tabs-container {
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        /* 순위표 전용 스크롤 스타일 */
+        .ranking-scroll-container {
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+
+        .ranking-scroll-container::-webkit-scrollbar {
+            height: 8px;
+        }
+
+        .ranking-scroll-container::-webkit-scrollbar-track {
+            background: var(--gray);
+            border-radius: 4px;
+        }
+
+        .ranking-scroll-container::-webkit-scrollbar-thumb {
+            background: var(--green);
+            border-radius: 4px;
+        }
+
+        .ranking-scroll-container::-webkit-scrollbar-thumb:hover {
+            background: var(--green-hover);
+        }
+
+        /* 경기 결과 색상 구분 */
+        .match-result {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: 500;
+            text-align: center;
+            min-width: 50px;
+            cursor: pointer;
+        }
+
+        .match-result.win {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .match-result.lose {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        .match-result.draw {
+            background: #fef3c7;
+            color: #d97706;
+        }
+
+        .match-result.pending {
+            background: #f3f4f6;
+            color: #6b7280;
+        }
+
+        /* 경기 카드 */
+        .match-card {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 12px;
+            transition: all 0.2s ease;
+        }
+
+        .match-card:hover {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .match-card.completed {
+            background: var(--gray);
+            opacity: 0.8;
+        }
+
+        .match-card.current {
+            border-color: var(--green);
+            box-shadow: 0 0 0 2px rgba(3, 199, 90, 0.1);
+        }
+
+        .match-players {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .player-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .player-name {
+            font-weight: 500;
+        }
+
+        .player-level {
+            background: var(--green);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+
+        .vs {
+            font-weight: bold;
+            color: var(--text-light);
+            margin: 0 16px;
+        }
+
+        .match-score {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .score-input {
+            width: 50px;
+            padding: 4px 8px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            text-align: center;
+        }
+
+        /* 애니메이션 최소화 */
+        .fade-in { opacity: 0; animation: fadeIn 0.3s forwards; }
+        @keyframes fadeIn { to { opacity: 1; } }
+    </style>
+</head>
+<body style="background: var(--gray); min-height: 100vh; display: flex; flex-direction: column;">
+    <!-- 헤더 -->
+    <header style="background: white; border-bottom: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+        <div style="max-width: 1280px; margin: 0 auto; padding: 0 16px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; height: 60px;">
+                <h1 style="font-size: 20px; font-weight: bold; color: var(--text);">
+                    <i class="fas fa-user-plus" style="color: var(--green); margin-right: 8px;"></i>
+                    선수등록
+                </h1>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <button id="integratedSaveBtn" class="btn-secondary" style="padding: 8px 12px; font-size: 13px;">
+                        <i class="fas fa-save" style="margin-right: 4px;"></i>저장
+                    </button>
+                    <button id="integratedLoadBtn" class="btn-secondary" style="padding: 8px 12px; font-size: 13px;">
+                        <i class="fas fa-folder-open" style="margin-right: 4px;"></i>불러오기
+                    </button>
+                    <button id="resetBtn" class="btn-secondary" style="padding: 8px 12px; font-size: 13px;">
+                        <i class="fas fa-refresh" style="margin-right: 4px;"></i>초기화
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 레이아웃 -->
+    <div style="display: flex;">
+        <!-- 사이드바 -->
+        <nav class="sidebar" style="width: 240px; background: white; border-right: 1px solid var(--border); min-height: calc(100vh - 60px);">
+            <div style="padding: 16px;">
+                <ul style="list-style: none; padding: 0; margin: 0;">
+                    <li><button class="nav-item active" style="width: 100%; text-align: left; background: none; border: none;">
+                        <i class="fas fa-user-plus" style="margin-right: 8px;"></i>선수 등록
+                    </button></li>
+                    <li><button class="nav-item" style="width: 100%; text-align: left; background: none; border: none;">
+                        <i class="fas fa-layer-group" style="margin-right: 8px;"></i>조편성
+                    </button></li>
+                    <li><button class="nav-item" style="width: 100%; text-align: left; background: none; border: none;">
+                        <i class="fas fa-trophy" style="margin-right: 8px;"></i>리그전
+                    </button></li>
+                    <li><button class="nav-item" style="width: 100%; text-align: left; background: none; border: none;">
+                        <i class="fas fa-cog" style="margin-right: 8px;"></i>토너먼트설정
+                    </button></li>
+                    <li><button class="nav-item" style="width: 100%; text-align: left; background: none; border: none;">
+                        <i class="fas fa-chess" style="margin-right: 8px;"></i>토너먼트
+                    </button></li>
+                    <li><button class="nav-item" style="width: 100%; text-align: left; background: none; border: none;">
+                        <i class="fas fa-chart-line" style="margin-right: 8px;"></i>경과발표
+                    </button></li>
+                </ul>
+            </div>
+        </nav>
+
+        <!-- 메인 콘텐츠 -->
+        <main class="content" style="flex: 1; background: var(--gray); padding: 24px; display: flex; flex-direction: column;">
+            <!-- 선수등록 탭 -->
+            <div id="tab-players" class="tab-content active">
+            <!-- 현황 카드 -->
+            <div class="card" style="padding: 20px; margin-bottom: 24px;">
+                <div style="display: flex; justify-content: center;">
+                    <div style="display: flex; gap: 32px; align-items: center;">
+                        <div style="display: flex; align-items: center;">
+                            <div style="padding: 8px; border-radius: 50%; background: var(--green-light); margin-right: 12px;">
+                                <i class="fas fa-users" style="font-size: 18px; color: var(--green);"></i>
+                            </div>
+                            <div>
+                                <p style="font-size: 13px; color: var(--text-light); margin: 0;">등록된 선수</p>
+                                <p id="totalPlayers" style="font-size: 24px; font-weight: bold; color: var(--text); margin: 0;">0</p>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center;">
+                            <div style="padding: 8px; border-radius: 50%; background: #e3f2fd; margin-right: 12px;">
+                                <i class="fas fa-layer-group" style="font-size: 18px; color: #1976d2;"></i>
+                            </div>
+                            <div>
+                                <p style="font-size: 13px; color: var(--text-light); margin: 0;">예상 조수</p>
+                                <p id="totalGroups" style="font-size: 24px; font-weight: bold; color: var(--text); margin: 0;">0</p>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center;">
+                            <div style="padding: 8px; border-radius: 50%; background: #fff3e0; margin-right: 12px;">
+                                <i class="fas fa-trophy" style="font-size: 18px; color: #f57c00;"></i>
+                            </div>
+                            <div>
+                                <p style="font-size: 13px; color: var(--text-light); margin: 0;">예상 경기수</p>
+                                <p id="totalMatches" style="font-size: 24px; font-weight: bold; color: var(--text); margin: 0;">0</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 등록 폼 -->
+            <div class="card" style="padding: 20px; margin-bottom: 24px;">
+                <div class="form-mobile" style="display: flex; align-items: center; justify-content: center;">
+                    <div class="form-group">
+                        <label style="font-size: 14px; font-weight: 500; color: var(--text); display: block; margin-bottom: 6px;">선수명</label>
+                        <input type="text" id="nameInput" placeholder="선수 이름 입력" class="input" style="width: 100%;" 
+                               autocomplete="off" maxlength="20">
+                    </div>
+                    <div class="form-group">
+                        <label style="font-size: 14px; font-weight: 500; color: var(--text); display: block; margin-bottom: 6px;">부수</label>
+                        <select id="levelSelect" class="input" style="width: 100%;">
+                            <option value="1부">1부</option>
+                            <option value="2부">2부</option>
+                            <option value="3부">3부</option>
+                            <option value="4부">4부</option>
+                            <option value="5부">5부</option>
+                            <option value="6부">6부</option>
+                            <option value="7부">7부</option>
+                            <option value="8부">8부</option>
+                            <option value="9부">9부</option>
+                            <option value="10부">10부</option>
+                        </select>
+                    </div>
+                    <button id="addBtn" class="btn" style="margin-top: 20px;">
+                        <i class="fas fa-plus" style="margin-right: 6px;"></i>등록
+                    </button>
+                </div>
+            </div>
+            
+            <!-- 선수 목록 -->
+            <div class="card">
+                <div style="padding: 24px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+                        <h3 style="font-size: 18px; font-weight: 600; color: var(--text); margin: 0;">
+                            <i class="fas fa-users" style="color: var(--green); margin-right: 8px;"></i>
+                            등록된 선수 (<span id="playerCount">0</span>명)
+                        </h3>
+                    </div>
+                    
+                    <div>
+                        <table style="width: 100%; border-collapse: collapse;">
+                            <thead>
+                                <tr style="background: var(--gray);">
+                                    <th style="padding: 12px; text-align: left; font-size: 12px; color: var(--text-light); border-bottom: 1px solid var(--border);">이름</th>
+                                    <th style="padding: 12px; text-align: left; font-size: 12px; color: var(--text-light); border-bottom: 1px solid var(--border);">부수</th>
+                                    <th style="padding: 12px; text-align: left; font-size: 12px; color: var(--text-light); border-bottom: 1px solid var(--border);">작업</th>
+                                </tr>
+                            </thead>
+                            <tbody id="playersList">
+                                <tr id="emptyRow">
+                                    <td colspan="3" style="padding: 32px; text-align: center; color: var(--text-light);">
+                                        등록된 선수가 없습니다
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- PING PONG TME 텍스트 -->
+            <div style="text-align: center; padding: 20px; color: var(--text-light); font-size: 14px; font-weight: 500;">
+                PING PONG TME
+            </div>
+            </div>
+
+            <!-- 조편성 탭 -->
+            <div id="tab-groups" class="tab-content">
+                <!-- 조편성 설정 -->
+                <div class="card" style="padding: 20px; margin-bottom: 20px;">
+                    <h3 style="font-size: 18px; font-weight: 600; color: var(--text); margin: 0 0 20px 0; text-align: center;">
+                        <i class="fas fa-cog" style="color: var(--green); margin-right: 8px;"></i>
+                        조편성
+                    </h3>
+                    
+                    <div style="text-align: center;">
+                        <h4 style="font-size: 16px; font-weight: 500; color: var(--text); margin: 0 0 16px 0;">조 개수를 설정하세요</h4>
+                        <div style="display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap;">
+                            <select id="groupCount" class="input" style="width: 140px; padding: 10px; font-size: 14px;">
+                                <option value="1">1조</option>
+                                <option value="2">2조</option>
+                                <option value="3">3조</option>
+                                <option value="4">4조</option>
+                                <option value="5">5조</option>
+                                <option value="6">6조</option>
+                                <option value="7">7조</option>
+                                <option value="8">8조</option>
+                            </select>
+                            <button id="createGroupsBtn" class="btn" style="padding: 10px 20px; font-size: 14px;">
+                                <i class="fas fa-plus"></i>조 생성
+                            </button>
+                        </div>
+                        <p style="font-size: 12px; color: var(--text-light); margin: 12px 0 0 0;">조를 생성한 후 선수를 탭하여 배치하세요</p>
+                    </div>
+                </div>
+                
+                <!-- 등록된 선수 목록 -->
+                <div class="card" style="padding: 20px; margin-bottom: 24px;">
+                    <h3 style="font-size: 18px; font-weight: 600; color: var(--text); margin: 0 0 16px 0;">
+                        <i class="fas fa-users" style="color: var(--green); margin-right: 8px;"></i>
+                        등록된 선수 (<span id="unassignedCount">0</span>명)
+                    </h3>
+                    <div id="unassignedPlayers" class="drop-zone" style="min-height: 100px; max-height: 200px; overflow-y: auto; overflow-x: hidden;">
+                        <p style="margin: 0; color: var(--text-light); text-align: center; padding: 20px;">
+                            조를 먼저 생성해주세요
+                        </p>
+                    </div>
+                </div>
+                
+                <!-- 조편성 결과 -->
+                <div class="card">
+                    <div style="padding: 24px;">
+                        <h3 style="font-size: 18px; font-weight: 600; color: var(--text); margin: 0 0 16px 0;">
+                                <i class="fas fa-layer-group" style="color: var(--green); margin-right: 8px;"></i>
+                                조편성 결과
+                            </h3>
+                        
+                        <!-- 조편성 그리드 -->
+                        <div id="groupsContainer" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; overflow-x: hidden;">
+                            <div class="drop-zone" style="grid-column: 1 / -1;">
+                                <i class="fas fa-layer-group" style="font-size: 24px; margin-bottom: 8px; display: block;"></i>
+                                <p style="margin: 0;">조 개수를 설정하고 '조 생성' 버튼을 클릭하세요</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- PING PONG TME 텍스트 -->
+                <div style="text-align: center; padding: 20px; color: var(--text-light); font-size: 14px; font-weight: 500;">
+                    PING PONG TME
+                </div>
+            </div>
+
+            <!-- 리그전 탭 -->
+            <div id="tab-league" class="tab-content">
+                <!-- 조별 리그전 -->
+                <div class="card" style="padding: 20px;">
+                    <h3 style="font-size: 18px; font-weight: 600; color: var(--text); margin: 0 0 16px 0;">
+                        <i class="fas fa-medal" style="color: var(--green); margin-right: 8px;"></i>
+                        조별 리그전
+                    </h3>
+                    
+                    <!-- 조 탭 -->
+                    <div class="group-tabs-container" style="border-bottom: 1px solid var(--border); margin-bottom: 20px;">
+                        <div id="groupTabs" style="display: flex;">
+                            <!-- 탭이 동적으로 생성됩니다 -->
+                        </div>
+                    </div>
+                    
+                    <!-- 조별 콘텐츠 -->
+                    <div id="groupContent">
+                        <p style="text-align: center; color: var(--text-light); padding: 40px;">
+                            조를 선택하면 리그전 정보가 표시됩니다.
+                        </p>
+                    </div>
+                </div>
+                
+                <!-- PING PONG TME 텍스트 -->
+                <div style="text-align: center; padding: 20px; color: var(--text-light); font-size: 14px; font-weight: 500;">
+                    PING PONG TME
+                </div>
+            </div>
+        </main>
+    </div>
+
+            <!-- 토스트 -->
+        <div id="toast" style="position: fixed; top: 20px; right: 20px; background: white; border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); display: none; z-index: 2000;">
+            <div style="display: flex; align-items: center;">
+                <i id="toastIcon" class="fas fa-check-circle" style="color: var(--green); margin-right: 8px;"></i>
+                <span id="toastMessage" style="color: var(--text);">메시지</span>
+            </div>
+        </div>
+
+        <!-- 조 선택 모달 -->
+        <div id="groupSelectModal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; z-index: 3000; align-items: center; justify-content: center;">
+            <div style="background: white; border-radius: 12px; padding: 24px; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                    <h3 style="font-size: 18px; font-weight: 600; color: var(--text); margin: 0;">
+                        <i class="fas fa-layer-group" style="color: var(--green); margin-right: 8px;"></i>
+                        <span id="selectedPlayerName">선수</span>을(를) 배치할 조를 선택하세요
+                    </h3>
+                    <button onclick="closeGroupSelectModal()" style="background: none; border: none; font-size: 20px; color: var(--text-light); cursor: pointer; padding: 4px;">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div id="groupSelectContainer" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+                    <!-- 조 선택 카드들이 여기에 동적으로 생성됩니다 -->
+                </div>
+            </div>
+        </div>
+
+    <!-- 모바일 네비게이션 -->
+    <nav class="mobile-nav">
+        <div class="mobile-nav-item active" onclick="switchTab('players')">
+            <i class="fas fa-user-plus"></i>
+            <span>선수등록</span>
+        </div>
+        <div class="mobile-nav-item" onclick="switchTab('groups')">
+            <i class="fas fa-layer-group"></i>
+            <span>조편성</span>
+        </div>
+        <div class="mobile-nav-item" onclick="switchTab('league')">
+            <i class="fas fa-trophy"></i>
+            <span>리그전</span>
+        </div>
+        <div class="mobile-nav-item">
+            <i class="fas fa-cog"></i>
+            <span>토너먼트설정</span>
+        </div>
+        <div class="mobile-nav-item">
+            <i class="fas fa-chess"></i>
+            <span>토너먼트</span>
+        </div>
+        <div class="mobile-nav-item">
+            <i class="fas fa-chart-line"></i>
+            <span>경과발표</span>
+        </div>
+    </nav>
+
+    <!-- 푸터 -->
+    <footer style="background: white; border-top: 1px solid var(--border); padding: 16px; text-align: center; margin-top: auto;">
+        <div style="max-width: 1280px; margin: 0 auto;">
+            <p style="margin: 0; color: var(--text-light); font-size: 14px; font-weight: 500;">
+                PING PONG TME
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        // 전역 변수 최소화
+        const state = {
+            players: [],
+            groups: [],
+            leagueResults: {},
+            gameFormat: '5-3',
+            currentGroupIndex: 0,
+            isLoading: false,
+            currentTab: 'players',
+            history: [],
+            historyIndex: -1,
+            isCompleted: false
+        };
+
+        const elements = {};
+        const STORAGE_KEY = 'tournament_players';
+
+        // DOM 요소 캐싱
+        function initElements() {
+            const ids = ['nameInput', 'levelSelect', 'addBtn', 'playersList', 'playerCount', 
+                        'totalPlayers', 'totalGroups', 'totalMatches', 'resetBtn', 
+                        'toast', 'toastMessage', 'toastIcon', 'emptyRow',
+                        'groupCount', 'createGroupsBtn', 'groupsContainer', 'unassignedPlayers', 'unassignedCount',
+                        'groupSelectModal', 'selectedPlayerName', 'groupSelectContainer',
+                        'gameFormat', 'groupTabs', 'groupContent',
+                        'integratedSaveBtn', 'integratedLoadBtn'];
+            
+            ids.forEach(id => {
+                elements[id] = document.getElementById(id);
+                if (!elements[id]) console.warn(`Element not found: ${id}`);
+            });
+        }
+
+        // 유틸리티 함수
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func.apply(this, args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+
+        function validatePlayerName(name) {
+            if (!name || name.length === 0) return '선수 이름을 입력해주세요.';
+            if (name.length > 20) return '선수 이름은 20자 이내로 입력해주세요.';
+            if (state.players.some(p => p.name === name)) return '이미 등록된 선수입니다.';
+            return null;
+        }
+
+        // 토스트 메시지
+        function showToast(message, type = 'success') {
+            if (state.isLoading) return;
+            
+            elements.toastMessage.textContent = message;
+            elements.toastIcon.className = type === 'error' ? 'fas fa-exclamation-circle' : 'fas fa-check-circle';
+            elements.toastIcon.style.color = type === 'error' ? '#dc2626' : 'var(--green)';
+            
+            elements.toast.style.display = 'block';
+            
+            setTimeout(() => {
+                elements.toast.style.display = 'none';
+            }, 3000);
+        }
+
+        // 통계 업데이트
+        function updateStats() {
+            const count = state.players.length;
+            elements.playerCount.textContent = count;
+            elements.totalPlayers.textContent = count;
+            elements.totalGroups.textContent = Math.ceil(count / 4);
+            // 예상 경기수 계산 (조별 토너먼트 방식)
+            const groups = Math.ceil(count / 4);
+            const matchesPerGroup = 6; // 4명이 한 조일 때 조별 경기수
+            elements.totalMatches.textContent = groups * matchesPerGroup;
+        }
+
+        // 선수 목록 렌더링 (성능 최적화)
+        function renderPlayers() {
+            const tbody = elements.playersList;
+            const fragment = document.createDocumentFragment();
+            
+            // 기존 행 제거 (emptyRow 제외)
+            Array.from(tbody.children).forEach(row => {
+                if (row.id !== 'emptyRow') row.remove();
+            });
+
+            if (state.players.length === 0) {
+                elements.emptyRow.style.display = 'table-row';
+            } else {
+                elements.emptyRow.style.display = 'none';
+                
+                state.players.forEach((player, index) => {
+                    const row = document.createElement('tr');
+                    row.style.borderBottom = '1px solid var(--border)';
+                    row.innerHTML = `
+                        <td style="padding: 12px;">
+                            <span class="editable" onclick="editName(${index})" data-name="${index}">${player.name}</span>
+                        </td>
+                        <td style="padding: 12px;">
+                            <span class="editable" onclick="editLevel(${index})" data-level="${index}">
+                                <span class="badge">${player.level}</span>
+                            </span>
+                        </td>
+                        <td style="padding: 12px;">
+                            <div style="display: flex; gap: 8px;">
+                                <button onclick="editPlayer(${index})" style="color: var(--green); background: none; border: none; cursor: pointer; padding: 4px 8px; border-radius: 4px; touch-action: manipulation;" 
+                                        onmouseover="this.style.background='var(--green-light)'" onmouseout="this.style.background='none'">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button onclick="deletePlayer(${index})" style="color: #dc2626; background: none; border: none; cursor: pointer; padding: 4px 8px; border-radius: 4px; touch-action: manipulation;" 
+                                        onmouseover="this.style.background='#fef2f2'" onmouseout="this.style.background='none'">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    `;
+                    fragment.appendChild(row);
+                });
+            }
+            
+            tbody.appendChild(fragment);
+            updateStats();
+        }
+
+        // 선수 추가
+        function addPlayer() {
+            if (state.isLoading) return;
+            
+            const name = elements.nameInput.value.trim();
+            const level = elements.levelSelect.value;
+            
+            const error = validatePlayerName(name);
+            if (error) {
+                showToast(error, 'error');
+                elements.nameInput.focus();
+                return;
+            }
+            
+            state.players.push({
+                id: Date.now(),
+                name,
+                level
+            });
+            
+            elements.nameInput.value = '';
+            elements.levelSelect.value = '1부';
+            elements.nameInput.focus();
+            
+            renderPlayers();
+            saveToStorage();
+            
+            // 조편성과 리그전 데이터 유지 (자동 저장)
+            if (state.groups.length > 0) {
+                saveGroupsToStorage();
+            }
+            if (state.leagueResults && Object.keys(state.leagueResults).length > 0) {
+                saveLeagueDataToStorage();
+            }
+            
+            // 조편성 탭이 활성화되어 있으면 화면 업데이트
+            if (state.currentTab === 'groups') {
+                renderGroups();
+                renderUnassignedPlayers();
+            }
+            
+            showToast(`${name} 선수가 등록되었습니다.`);
+        }
+
+        // 간단한 이름 편집
+        function editName(index) {
+            if (state.isLoading) return;
+            
+            const player = state.players[index];
+            const newName = prompt('선수 이름을 수정하세요:', player.name);
+            
+            if (newName === null) return; // 취소
+            
+            const trimmedName = newName.trim();
+            if (!trimmedName) {
+                showToast('선수 이름을 입력해주세요.', 'error');
+                return;
+            }
+            
+            if (trimmedName.length > 20) {
+                showToast('선수 이름은 20자 이내로 입력해주세요.', 'error');
+                return;
+            }
+            
+            if (state.players.some((p, i) => i !== index && p.name === trimmedName)) {
+                showToast('이미 등록된 선수입니다.', 'error');
+                return;
+            }
+            
+            const oldName = player.name;
+            player.name = trimmedName;
+            
+            renderPlayers();
+            saveToStorage();
+            showToast(`${oldName} → ${trimmedName}으로 변경되었습니다.`);
+        }
+        
+        // 간단한 부수 편집
+        function editLevel(index) {
+            if (state.isLoading) return;
+            
+            const player = state.players[index];
+            const levels = ['1부', '2부', '3부', '4부', '5부', '6부', '7부', '8부', '9부', '10부'];
+            const currentIndex = levels.indexOf(player.level);
+            
+            const newLevel = prompt('부수를 선택하세요 (1-10):', currentIndex + 1);
+            
+            if (newLevel === null) return; // 취소
+            
+            const levelNum = parseInt(newLevel);
+            if (isNaN(levelNum) || levelNum < 1 || levelNum > 10) {
+                showToast('1부터 10까지의 숫자를 입력해주세요.', 'error');
+                return;
+            }
+            
+            const newLevelText = `${levelNum}부`;
+            const oldLevel = player.level;
+            player.level = newLevelText;
+            
+            renderPlayers();
+            saveToStorage();
+            showToast(`${player.name} 선수의 부수가 ${oldLevel} → ${newLevelText}으로 변경되었습니다.`);
+        }
+
+        // 선수 수정 (기존 모달 방식)
+        function editPlayer(index) {
+            if (state.isLoading) return;
+            
+            const player = state.players[index];
+            
+            // 수정 모달 생성
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed; top: 0; left: 0; right: 0; bottom: 0; 
+                background: rgba(0,0,0,0.5); z-index: 3000; 
+                display: flex; align-items: center; justify-content: center;
+                padding: 20px;
+            `;
+            
+            modal.innerHTML = `
+                <div style="background: white; border-radius: 8px; padding: 24px; width: 100%; max-width: 400px;">
+                    <h3 style="margin: 0 0 20px 0; color: var(--text); font-size: 18px;">
+                        <i class="fas fa-edit" style="color: var(--green); margin-right: 8px;"></i>
+                        선수 정보 수정
+                    </h3>
+                    <div style="margin-bottom: 16px;">
+                        <label style="display: block; margin-bottom: 6px; font-weight: 500; color: var(--text);">선수 이름</label>
+                        <input type="text" id="editNameInput" value="${player.name}" 
+                               style="width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 4px; font-size: 16px;"
+                               maxlength="20">
+                    </div>
+                    <div style="margin-bottom: 24px;">
+                        <label style="display: block; margin-bottom: 6px; font-weight: 500; color: var(--text);">부수</label>
+                        <select id="editLevelSelect" style="width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 4px; font-size: 16px;">
+                            <option value="1부" ${player.level === '1부' ? 'selected' : ''}>1부</option>
+                            <option value="2부" ${player.level === '2부' ? 'selected' : ''}>2부</option>
+                            <option value="3부" ${player.level === '3부' ? 'selected' : ''}>3부</option>
+                            <option value="4부" ${player.level === '4부' ? 'selected' : ''}>4부</option>
+                            <option value="5부" ${player.level === '5부' ? 'selected' : ''}>5부</option>
+                            <option value="6부" ${player.level === '6부' ? 'selected' : ''}>6부</option>
+                            <option value="7부" ${player.level === '7부' ? 'selected' : ''}>7부</option>
+                            <option value="8부" ${player.level === '8부' ? 'selected' : ''}>8부</option>
+                            <option value="9부" ${player.level === '9부' ? 'selected' : ''}>9부</option>
+                            <option value="10부" ${player.level === '10부' ? 'selected' : ''}>10부</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; gap: 12px; justify-content: flex-end;">
+                        <button id="cancelEdit" class="btn-secondary" style="padding: 10px 16px;">취소</button>
+                        <button id="saveEdit" class="btn" style="padding: 10px 16px;">저장</button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+            
+            const nameInput = modal.querySelector('#editNameInput');
+            const levelSelect = modal.querySelector('#editLevelSelect');
+            const cancelBtn = modal.querySelector('#cancelEdit');
+            const saveBtn = modal.querySelector('#saveEdit');
+            
+            // 포커스 및 선택
+            setTimeout(() => {
+                nameInput.focus();
+                nameInput.select();
+            }, 100);
+            
+            // 취소 버튼
+            cancelBtn.addEventListener('click', () => {
+                document.body.removeChild(modal);
+            });
+            
+            // 모달 외부 클릭 시 취소
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    document.body.removeChild(modal);
+                }
+            });
+            
+            // 저장 버튼
+            saveBtn.addEventListener('click', () => {
+                const newName = nameInput.value.trim();
+                const newLevel = levelSelect.value;
+                
+                if (!newName) {
+                    showToast('선수 이름을 입력해주세요.', 'error');
+                    nameInput.focus();
+                    return;
+                }
+                
+                if (newName.length > 20) {
+                    showToast('선수 이름은 20자 이내로 입력해주세요.', 'error');
+                    nameInput.focus();
+                    return;
+                }
+                
+                // 중복 체크 (자기 자신 제외)
+                if (state.players.some((p, i) => i !== index && p.name === newName)) {
+                    showToast('이미 등록된 선수입니다.', 'error');
+                    nameInput.focus();
+                    return;
+                }
+                
+                const oldName = player.name;
+                player.name = newName;
+                player.level = newLevel;
+                
+                document.body.removeChild(modal);
+                renderPlayers();
+                saveToStorage();
+                showToast(`${oldName} 선수 정보가 수정되었습니다.`);
+            });
+            
+            // Enter 키로 저장
+            nameInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    saveBtn.click();
+                }
+            });
+            
+            levelSelect.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    saveBtn.click();
+                }
+            });
+        }
+
+        // 선수 삭제
+        function deletePlayer(index) {
+            if (state.isLoading || !confirm('정말로 삭제하시겠습니까?')) return;
+            
+            const playerName = state.players[index].name;
+            state.players.splice(index, 1);
+            renderPlayers();
+            saveToStorage();
+            
+            // 조편성과 리그전 데이터 유지 (자동 저장)
+            if (state.groups.length > 0) {
+                saveGroupsToStorage();
+            }
+            if (state.leagueResults && Object.keys(state.leagueResults).length > 0) {
+                saveLeagueDataToStorage();
+            }
+            
+            // 조편성 탭이 활성화되어 있으면 화면 업데이트
+            if (state.currentTab === 'groups') {
+                renderGroups();
+                renderUnassignedPlayers();
+            }
+            
+            showToast(`${playerName} 선수가 삭제되었습니다.`);
+        }
+
+        // 로컬스토리지 처리
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state.players));
+            } catch (e) {
+                console.error('Storage save failed:', e);
+            }
+        }
+
+        function loadFromStorage() {
+            try {
+                const data = localStorage.getItem(STORAGE_KEY);
+                if (data) {
+                    state.players = JSON.parse(data);
+                    renderPlayers();
+                }
+            } catch (e) {
+                console.error('Storage load failed:', e);
+                state.players = [];
+            }
+        }
+
+        // 통합 데이터 저장 (모든 데이터 포함)
+        function saveIntegratedData() {
+            if (state.isLoading) return;
+            
+            // 파일명 입력 받기
+            const defaultName = `tournament_${new Date().toISOString().split('T')[0]}`;
+            const fileName = prompt('저장할 파일명을 입력하세요:', defaultName);
+            
+            if (fileName === null) return; // 취소된 경우
+            
+            if (!fileName.trim()) {
+                showToast('파일명을 입력해주세요.', 'error');
+                return;
+            }
+            
+            try {
+                const data = {
+                    players: state.players,
+                    groups: state.groups,
+                    leagueResults: state.leagueResults,
+                    gameFormat: state.gameFormat,
+                    timestamp: new Date().toISOString()
+                };
+                
+                const jsonData = JSON.stringify(data, null, 2);
+                const blob = new Blob([jsonData], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName.endsWith('.json') ? fileName : `${fileName}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('모든 데이터가 저장되었습니다.');
+            } catch (e) {
+                showToast('저장 중 오류가 발생했습니다.', 'error');
+            }
+        }
+
+        // 통합 데이터 불러오기 (모든 데이터 포함)
+        function loadIntegratedData() {
+            if (state.isLoading) return;
+            
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            input.onchange = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = JSON.parse(e.target.result);
+                        
+                        // 선수 데이터
+                        if (data.players) {
+                            state.players = data.players;
+                            renderPlayers();
+                            saveToStorage();
+                        }
+                        
+                        // 조편성 데이터
+                        if (data.groups) {
+                            state.groups = data.groups;
+                            saveGroupsToStorage();
+                        }
+                        
+                        // 리그전 데이터
+                        if (data.leagueResults) {
+                            state.leagueResults = data.leagueResults;
+                        }
+                        if (data.gameFormat) {
+                            state.gameFormat = data.gameFormat;
+                            if (elements.gameFormat) {
+                                elements.gameFormat.value = data.gameFormat;
+                            }
+                        }
+                        
+                        // 화면 업데이트
+                        if (state.currentTab === 'groups') {
+                            renderGroups();
+                            renderUnassignedPlayers();
+                        } else if (state.currentTab === 'league') {
+                            renderLeagueTab();
+                        }
+                        
+                        saveLeagueDataToStorage();
+                        showToast('모든 데이터가 불러와졌습니다.');
+                    } catch (e) {
+                        showToast('파일을 읽을 수 없습니다.', 'error');
+                    }
+                };
+                reader.readAsText(file);
+            };
+            input.click();
+        }
+
+        // 기존 선수 데이터 저장 (호환성 유지)
+        function saveData() {
+            if (state.isLoading) return;
+            
+            // 파일명 입력 받기
+            const defaultName = `players_${new Date().toISOString().split('T')[0]}`;
+            const fileName = prompt('저장할 파일명을 입력하세요:', defaultName);
+            
+            if (fileName === null) return; // 취소된 경우
+            
+            if (!fileName.trim()) {
+                showToast('파일명을 입력해주세요.', 'error');
+                return;
+            }
+            
+            try {
+                const data = JSON.stringify(state.players, null, 2);
+                const blob = new Blob([data], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName.endsWith('.json') ? fileName : `${fileName}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('데이터가 저장되었습니다.');
+            } catch (e) {
+                showToast('저장 중 오류가 발생했습니다.', 'error');
+            }
+        }
+
+        function loadData() {
+            if (state.isLoading) return;
+            
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            input.onchange = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = JSON.parse(e.target.result);
+                        if (!Array.isArray(data)) throw new Error('Invalid format');
+                        
+                        state.players = data;
+                        renderPlayers();
+                        saveToStorage();
+                        showToast('데이터가 불러와졌습니다.');
+                    } catch (e) {
+                        showToast('파일을 읽을 수 없습니다.', 'error');
+                    }
+                };
+                reader.readAsText(file);
+            };
+            input.click();
+        }
+
+        function resetData() {
+            if (state.isLoading || !confirm('모든 데이터(선수, 조편성, 리그전)를 삭제하시겠습니까?')) return;
+            
+            // 모든 데이터 초기화
+            state.players = [];
+            state.groups = [];
+            state.leagueResults = [];
+            state.currentTab = 'players';
+            state.currentGroupIndex = 0;
+            state.history = [];
+            state.historyIndex = -1;
+            state.isCompleted = false;
+            
+            // 모든 localStorage 데이터 삭제
+            localStorage.removeItem('players_data');
+            localStorage.removeItem('groups_data');
+            localStorage.removeItem('league_data');
+            
+            // 화면 초기화
+            renderPlayers();
+            if (state.currentTab === 'groups') {
+                renderGroups();
+                renderUnassignedPlayers();
+            } else if (state.currentTab === 'league') {
+                renderEmptyLeague();
+            }
+            
+            showToast('모든 데이터가 초기화되었습니다.');
+        }
+
+        // 이벤트 리스너 등록 (디바운스 적용)
+        function initEvents() {
+            elements.addBtn.addEventListener('click', addPlayer);
+            elements.nameInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addPlayer();
+                }
+            });
+            
+            // 입력 검증 디바운스
+            elements.nameInput.addEventListener('input', debounce((e) => {
+                const error = validatePlayerName(e.target.value.trim());
+                e.target.style.borderColor = error ? '#dc2626' : 'var(--border)';
+            }, 300));
+            
+            elements.integratedSaveBtn.addEventListener('click', saveIntegratedData);
+            elements.integratedLoadBtn.addEventListener('click', loadIntegratedData);
+            elements.resetBtn.addEventListener('click', resetData);
+            
+            // 키보드 단축키
+            document.addEventListener('keydown', (e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+                    e.preventDefault();
+                    saveIntegratedData();
+                }
+            });
+        }
+
+        // 탭 전환 함수
+        function switchTab(tabName) {
+            // 모든 탭 콘텐츠 숨기기
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+
+            // 모든 네비게이션 버튼 비활성화
+            document.querySelectorAll('.mobile-nav-item').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            // 선택된 탭 활성화
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+            document.querySelector(`[onclick="switchTab('${tabName}')"]`).classList.add('active');
+
+            state.currentTab = tabName;
+
+            // 헤더 제목 변경
+            const headerTitle = document.querySelector('header h1');
+            if (tabName === 'players') {
+                headerTitle.innerHTML = '<i class="fas fa-user-plus" style="color: var(--green); margin-right: 8px;"></i>선수등록';
+            } else if (tabName === 'groups') {
+                headerTitle.innerHTML = '<i class="fas fa-layer-group" style="color: var(--green); margin-right: 8px;"></i>조편성';
+            } else if (tabName === 'league') {
+                headerTitle.innerHTML = '<i class="fas fa-trophy" style="color: var(--green); margin-right: 8px;"></i>리그전';
+            }
+
+            // 탭별 초기화 함수 호출
+            if (tabName === 'groups') {
+                initGroupsTab();
+            } else if (tabName === 'league') {
+                initLeagueTab();
+            }
+        }
+
+        // 조편성 탭 초기화
+        function initGroupsTab() {
+            // 조편성 데이터 로드 (기존 데이터 유지)
+            loadGroupsFromStorage();
+            renderGroups();
+            renderUnassignedPlayers();
+            initGroupEvents();
+        }
+
+        // 리그전 탭 초기화
+        function initLeagueTab() {
+            // 조편성 데이터 로드
+            loadGroupsFromStorage();
+            
+            // 조편성이 완료되지 않은 경우 빈 화면 표시
+            if (state.groups.length === 0 || !isGroupingCompleted()) {
+                renderEmptyLeague();
+                return;
+            }
+            
+            // 리그전 데이터 로드 (자동으로)
+            loadLeagueDataFromStorage();
+            
+            // 리그전 데이터가 없으면 자동 생성
+            if (!state.leagueResults || state.leagueResults.length === 0) {
+                generateLeagueData();
+            }
+            
+            // 리그전 화면 렌더링
+            renderLeagueTab();
+            
+            // 리그전 이벤트 초기화
+            initLeagueEvents();
+        }
+
+        // 조편성 완료 확인
+        function isGroupingCompleted() {
+            if (state.groups.length === 0) return false;
+            
+            const totalPlayers = state.groups.reduce((sum, group) => sum + group.players.length, 0);
+            return totalPlayers === state.players.length;
+        }
+
+        // 빈 리그전 화면 렌더링
+        function renderEmptyLeague() {
+            elements.groupTabs.innerHTML = '';
+            elements.groupContent.innerHTML = '<p style="text-align: center; color: var(--text-light); padding: 40px;">조편성을 먼저 완료해주세요.</p>';
+        }
+
+        // 리그전 탭 렌더링
+        function renderLeagueTab() {
+            renderGroupTabs();
+            renderGroupContent();
+        }
+
+        // 조 탭 렌더링
+        function renderGroupTabs() {
+            if (!state.groups || state.groups.length === 0) {
+                elements.groupTabs.innerHTML = '';
+                return;
+            }
+
+            let html = '';
+            state.groups.forEach((group, index) => {
+                if (group.players && group.players.length > 0) {
+                    const isActive = index === state.currentGroupIndex ? 'active' : '';
+                    const isCompleted = isGroupCompleted(index);
+                    const completedIcon = isCompleted ? ' ✓' : '';
+                    
+                    html += `
+                        <button class="group-tab ${isActive}" onclick="switchToGroup(${index})" style="padding: 12px 20px; border: none; background: none; border-bottom: 2px solid transparent; color: var(--text-light); font-weight: 500; cursor: pointer; transition: all 0.2s ease; white-space: nowrap;">
+                            ${index + 1}조 (${group.players.length}명)${completedIcon}
+                        </button>
+                    `;
+                }
+            });
+
+            elements.groupTabs.innerHTML = html;
+        }
+
+        // 조 완료 확인
+        function isGroupCompleted(groupIndex) {
+            if (!state.groups[groupIndex] || !state.groups[groupIndex].players) {
+                return false;
+            }
+
+            const players = state.groups[groupIndex].players;
+            const totalMatches = (players.length * (players.length - 1)) / 2;
+            let completedMatches = 0;
+
+            // 각 선수별로 완료된 경기 수 계산
+            players.forEach(player => {
+                const playerId = player.id;
+                players.forEach(opponent => {
+                    if (opponent.id !== playerId) {
+                        const matchResult = getMatchResult(playerId, opponent.id);
+                        if (matchResult.score !== '-') {
+                            completedMatches++;
+                        }
+                    }
+                });
+            });
+
+            // 중복 제거 (A vs B와 B vs A는 같은 경기)
+            completedMatches = completedMatches / 2;
+            return completedMatches >= totalMatches;
+        }
+
+        // 조 전환
+        function switchToGroup(groupIndex) {
+            if (groupIndex >= 0 && state.groups[groupIndex]) {
+                state.currentGroupIndex = groupIndex;
+                renderGroupTabs();
+                renderGroupContent();
+            }
+        }
+
+        // 조별 콘텐츠 렌더링
+        function renderGroupContent() {
+            if (!state.groups[state.currentGroupIndex] || !state.groups[state.currentGroupIndex].players) {
+                elements.groupContent.innerHTML = '<p style="text-align: center; color: var(--text-light); padding: 40px;">조를 선택하면 리그전 정보가 표시됩니다.</p>';
+                return;
+            }
+
+            const group = state.groups[state.currentGroupIndex];
+            const groupName = `${state.currentGroupIndex + 1}조`;
+            const groupData = state.leagueResults[state.currentGroupIndex];
+            
+            // 조 통계 계산
+            const totalPlayers = group.players.length;
+            const totalMatches = (totalPlayers * (totalPlayers - 1)) / 2;
+            let completedMatches = 0;
+            if (groupData && groupData.matches) {
+                completedMatches = groupData.matches.filter(match => match.score !== '-').length;
+            }
+            const remainingMatches = totalMatches - completedMatches;
+
+            let html = `
+                <!-- 조 정보 (컴팩트) -->
+                <div style="background: var(--gray); padding: 12px; border-radius: 8px; margin-bottom: 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <h4 style="margin: 0; color: var(--text); font-size: 16px;">${groupName} (${totalPlayers}명)</h4>
+                        <span style="background: var(--green); color: white; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 500;">
+                            <i class="fas fa-users" style="margin-right: 2px;"></i>${totalPlayers}명
+                        </span>
+                    </div>
+                    <div style="display: flex; gap: 16px; flex-wrap: wrap;">
+                        <div style="text-align: center;">
+                            <div style="font-size: 14px; font-weight: bold; color: var(--green);">${completedMatches}</div>
+                            <div style="font-size: 11px; color: var(--text-light);">완료</div>
+                        </div>
+                        <div style="text-align: center;">
+                            <div style="font-size: 14px; font-weight: bold; color: var(--green);">${totalMatches}</div>
+                            <div style="font-size: 11px; color: var(--text-light);">총 경기</div>
+                        </div>
+                        <div style="text-align: center;">
+                            <div style="font-size: 14px; font-weight: bold; color: var(--green);">${remainingMatches}</div>
+                            <div style="font-size: 11px; color: var(--text-light);">남은 경기</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 경기 결과 입력 (컴팩트) -->
+                <div style="margin-bottom: 16px;">
+                    <h4 style="font-size: 15px; font-weight: 600; color: var(--text); margin: 0 0 12px 0;">
+                        <i class="fas fa-edit" style="color: var(--green); margin-right: 6px;"></i>
+                        경기 결과 입력
+                    </h4>
+                    <div id="matchContainer">
+                        ${renderMatchesForGroup()}
+                    </div>
+                </div>
+
+                <!-- 순위표 (컴팩트) -->
+                <div>
+                    <h4 style="font-size: 15px; font-weight: 600; color: var(--text); margin: 0 0 12px 0;">
+                        <i class="fas fa-medal" style="color: var(--green); margin-right: 6px;"></i>
+                        순위표
+                    </h4>
+                    <div id="rankingContainer">
+                        ${renderRankingForGroup()}
+                    </div>
+                </div>
+            `;
+
+            elements.groupContent.innerHTML = html;
+        }
+
+        // 조별 경기 렌더링
+        function renderMatchesForGroup() {
+            const groupData = state.leagueResults[state.currentGroupIndex];
+            if (!groupData || !groupData.matches) {
+                return '<p style="text-align: center; color: var(--text-light); padding: 20px;">경기 데이터가 없습니다.</p>';
+            }
+
+            const matches = groupData.matches;
+            const groupName = `${state.currentGroupIndex + 1}조`;
+
+            let html = `
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <span style="color: var(--text-light); font-size: 13px;">총 ${matches.length}경기</span>
+                </div>
+            `;
+
+            matches.forEach((match, index) => {
+                const isCompleted = match.score !== '-';
+                const isCurrent = !isCompleted && index === 0;
+                
+                // 점수 분리 (개별 점수 우선)
+                let score1 = match.score1 || '';
+                let score2 = match.score2 || '';
+                
+                // 개별 점수가 없으면 기존 점수에서 분리
+                if (!score1 && !score2 && match.score !== '-' && match.score.includes('-')) {
+                    const scores = match.score.split('-');
+                    score1 = scores[0] || '';
+                    score2 = scores[1] || '';
+                }
+                
+                html += `
+                    <div class="match-card ${isCompleted ? 'completed' : ''} ${isCurrent ? 'current' : ''}" style="background: white; border: 1px solid var(--border); border-radius: 6px; padding: 10px; margin-bottom: 8px;">
+                        <div class="match-players" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                            <div class="player-info" style="display: flex; align-items: center; gap: 6px; flex: 1;">
+                                <span class="player-name" style="font-weight: 500; font-size: 14px;">${match.player1.name}</span>
+                                <span class="player-level" style="background: var(--green); color: white; padding: 1px 6px; border-radius: 10px; font-size: 11px;">${match.player1.level}</span>
+                            </div>
+                            <div class="score-inputs" style="display: flex; align-items: center; gap: 6px;">
+                                <input type="number" class="score-input" value="${score1}" 
+                                       onchange="updateMatchScore(${index}, 'player1', this.value)" 
+                                       placeholder="0" min="0" max="9" 
+                                       style="width: 40px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; text-align: center; font-size: 13px;">
+                                <span style="font-weight: bold; color: var(--text-light); font-size: 14px;">vs</span>
+                                <input type="number" class="score-input" value="${score2}" 
+                                       onchange="updateMatchScore(${index}, 'player2', this.value)" 
+                                       placeholder="0" min="0" max="9"
+                                       style="width: 40px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; text-align: center; font-size: 13px;">
+                            </div>
+                            <div class="player-info" style="display: flex; align-items: center; gap: 6px; flex: 1; justify-content: flex-end;">
+                                <span class="player-level" style="background: var(--green); color: white; padding: 1px 6px; border-radius: 10px; font-size: 11px;">${match.player2.level}</span>
+                                <span class="player-name" style="font-weight: 500; font-size: 14px;">${match.player2.name}</span>
+                            </div>
+                        </div>
+                        ${isCompleted ? `
+                            <div style="text-align: center; color: var(--text-light); font-size: 11px;">
+                                <i class="fas fa-check-circle" style="color: var(--green); margin-right: 3px;"></i>
+                                ${match.winner === match.player1.id ? match.player1.name : match.player2.name} 승리
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            });
+
+            return html;
+        }
+
+        // 조별 순위 렌더링
+        function renderRankingForGroup() {
+            const players = state.groups[state.currentGroupIndex].players;
+            const rankings = calculateRankings(players);
+            const groupName = `${state.currentGroupIndex + 1}조`;
+            const isCompleted = isGroupCompleted(state.currentGroupIndex);
+
+            // 헤더 생성 (모바일 최적화)
+            let headerHtml = '<th>번호</th><th>선수명</th><th>부수</th>';
+            players.forEach(player => {
+                // 모바일에서 선수명이 너무 길면 줄임
+                const displayName = player.name.length > 4 ? player.name.substring(0, 4) + '...' : player.name;
+                headerHtml += `<th title="${player.name}">${displayName}</th>`;
+            });
+            headerHtml += '<th>승/패</th><th>승점</th><th>득실률</th><th>순위</th>';
+
+            // 테이블 생성 (컴팩트)
+            let html = `
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <span style="color: var(--text-light); font-size: 13px;">${groupName} 순위표</span>
+                    ${isCompleted ? 
+                        '<span style="background: var(--green); color: white; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 500;"><i class="fas fa-check" style="margin-right: 2px;"></i>완료</span>' : 
+                        '<span style="background: #f59e0b; color: white; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 500;"><i class="fas fa-clock" style="margin-right: 2px;"></i>진행중</span>'
+                    }
+                </div>
+                <div class="ranking-scroll-container">
+                    <table class="ranking-table" style="min-width: 500px;">
+                        <thead>
+                            <tr>${headerHtml}</tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            // 조편성 순서대로 선수 표시 (순위는 별도 계산)
+            players.forEach((player, playerIndex) => {
+                // 해당 선수의 순위 정보 찾기
+                const playerRanking = rankings.find(r => r.id === player.id);
+                const rankIndex = rankings.findIndex(r => r.id === player.id);
+                const rankClass = rankIndex < 3 ? `rank-${rankIndex + 1}` : '';
+                const winLoss = `${playerRanking.wins}승 ${playerRanking.losses}패`;
+                const goalRatio = playerRanking.goalRatio;
+                
+                html += `
+                    <tr>
+                        <td style="white-space: nowrap; font-size: 12px;">${playerIndex + 1}</td>
+                        <td class="${rankClass}" style="white-space: nowrap; font-size: 12px;">${player.name}</td>
+                        <td style="white-space: nowrap;"><span class="badge" style="background: var(--green); color: white; padding: 1px 6px; border-radius: 10px; font-size: 11px;">${player.level}</span></td>
+                `;
+                
+                // 상대전적 표시 (개별 점수) - 조편성 순서대로
+                players.forEach(opponent => {
+                    if (opponent.id === player.id) {
+                        html += '<td style="text-align: center; color: var(--text-light); white-space: nowrap; font-size: 11px;">-</td>';
+                    } else {
+                        const playerScore = getPlayerScore(player.id, opponent.id);
+                        if (playerScore === '') {
+                            html += '<td style="text-align: center; white-space: nowrap; font-size: 11px;"></td>';
+                        } else {
+                            const matchResult = getMatchResult(player.id, opponent.id);
+                            const resultClass = matchResult.winner === player.id ? 'win' : 
+                                              matchResult.winner === opponent.id ? 'lose' : 'pending';
+                            html += `<td class="match-result ${resultClass}" style="text-align: center; font-weight: 500; white-space: nowrap; font-size: 11px;">${playerScore}</td>`;
+                        }
+                    }
+                });
+                
+                html += `
+                        <td style="white-space: nowrap; font-size: 11px;">${winLoss}</td>
+                        <td style="white-space: nowrap; font-size: 11px;">${playerRanking.points}</td>
+                        <td style="white-space: nowrap; font-size: 11px;">${goalRatio}</td>
+                        <td class="${rankClass}" style="white-space: nowrap; font-size: 12px; font-weight: bold;">${rankIndex + 1}위</td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            return html;
+        }
+
+
+        // 순위 계산
+        function calculateRankings(players) {
+            const rankings = players.map(player => {
+                let wins = 0;
+                let losses = 0;
+                let points = 0;
+                let totalMatches = 0;
+                let goalsFor = 0; // 득점
+                let goalsAgainst = 0; // 실점
+
+                players.forEach(opponent => {
+                    if (opponent.id !== player.id) {
+                        const matchResult = getMatchResult(player.id, opponent.id);
+                        if (matchResult.score !== '-') {
+                            totalMatches++;
+                            
+                            // 득점과 실점 계산
+                            const playerScore = getPlayerScore(player.id, opponent.id);
+                            const opponentScore = getPlayerScore(opponent.id, player.id);
+                            
+                            if (playerScore !== '' && opponentScore !== '') {
+                                const playerScoreNum = parseInt(playerScore) || 0;
+                                const opponentScoreNum = parseInt(opponentScore) || 0;
+                                
+                                goalsFor += playerScoreNum;
+                                goalsAgainst += opponentScoreNum;
+                            }
+                            
+                            if (matchResult.winner === player.id) {
+                                wins++;
+                                points += 3; // 승리 시 3점
+                            } else if (matchResult.winner === opponent.id) {
+                                losses++;
+                            } else {
+                                points += 1; // 무승부 시 1점
+                            }
+                        }
+                    }
+                });
+
+                const winRate = totalMatches > 0 ? wins / totalMatches : 0;
+                const goalRatio = goalsAgainst > 0 ? (goalsFor / goalsAgainst).toFixed(2) : (goalsFor > 0 ? '∞' : '0.00');
+
+                return {
+                    ...player,
+                    wins,
+                    losses,
+                    points,
+                    totalMatches,
+                    winRate,
+                    goalsFor,
+                    goalsAgainst,
+                    goalRatio
+                };
+            });
+
+            // 순위 정렬 (승점 > 득실률 > 승수)
+            return rankings.sort((a, b) => {
+                if (b.points !== a.points) return b.points - a.points;
+                if (b.goalRatio !== a.goalRatio) return parseFloat(b.goalRatio) - parseFloat(a.goalRatio);
+                return b.wins - a.wins;
+            });
+        }
+
+        // 경기 결과 가져오기
+        function getMatchResult(player1Id, player2Id) {
+            const groupData = state.leagueResults[state.currentGroupIndex];
+            if (!groupData || !groupData.matches) {
+                return { score: '-', winner: null };
+            }
+
+            const match = groupData.matches.find(m => 
+                (m.player1.id === player1Id && m.player2.id === player2Id) ||
+                (m.player1.id === player2Id && m.player2.id === player1Id)
+            );
+
+            return match ? { score: match.score, winner: match.winner } : { score: '-', winner: null };
+        }
+
+        // 선수별 개별 점수 가져오기
+        function getPlayerScore(playerId, opponentId) {
+            const groupData = state.leagueResults[state.currentGroupIndex];
+            if (!groupData || !groupData.matches) {
+                return '';
+            }
+
+            const match = groupData.matches.find(m => 
+                (m.player1.id === playerId && m.player2.id === opponentId) ||
+                (m.player1.id === opponentId && m.player2.id === playerId)
+            );
+
+            if (!match) return '';
+
+            // 해당 선수의 점수 반환
+            if (match.player1.id === playerId) {
+                return match.score1 || '';
+            } else if (match.player2.id === playerId) {
+                return match.score2 || '';
+            }
+
+            return '';
+        }
+
+
+        // 경기 점수 업데이트 (개별 점수 입력)
+        function updateMatchScore(matchIndex, player, value) {
+            const groupData = state.leagueResults[state.currentGroupIndex];
+            if (!groupData || !groupData.matches[matchIndex]) return;
+
+            const match = groupData.matches[matchIndex];
+            const score1 = player === 'player1' ? value : (match.score1 || '');
+            const score2 = player === 'player2' ? value : (match.score2 || '');
+            
+            // 점수 저장 (문자열로 저장)
+            match.score1 = score1.toString();
+            match.score2 = score2.toString();
+            
+            // 점수가 모두 입력되었는지 확인
+            if (score1 !== '' && score2 !== '') {
+                const num1 = parseInt(score1);
+                const num2 = parseInt(score2);
+                
+                if (!isNaN(num1) && !isNaN(num2)) {
+                    // 승자 결정 (무승부 없음)
+                    if (num1 > num2) {
+                        match.winner = match.player1.id;
+                    } else if (num2 > num1) {
+                        match.winner = match.player2.id;
+                    }
+                    
+                    // 점수 문자열 생성
+                    match.score = `${num1}-${num2}`;
+                }
+            } else {
+                // 점수가 완전하지 않으면 초기화
+                match.score = '-';
+                match.winner = null;
+            }
+
+            // 화면 업데이트
+            renderGroupContent();
+            
+            // 데이터 저장
+            saveLeagueDataToStorage();
+        }
+
+        // 경기 결과 업데이트 (기존 함수 - 호환성 유지)
+        function updateMatchResult(matchIndex, score) {
+            const groupData = state.leagueResults[state.currentGroupIndex];
+            if (!groupData || !groupData.matches[matchIndex]) return;
+
+            const match = groupData.matches[matchIndex];
+            match.score = score;
+            
+            // 승자 결정
+            if (score !== '-' && score.includes('-')) {
+                const [score1, score2] = score.split('-').map(s => parseInt(s.trim()));
+                if (!isNaN(score1) && !isNaN(score2)) {
+                    if (score1 > score2) {
+                        match.winner = match.player1.id;
+                    } else if (score2 > score1) {
+                        match.winner = match.player2.id;
+                    }
+                }
+            } else {
+                match.winner = null;
+            }
+
+            // 화면 업데이트
+            renderGroupContent();
+            
+            // 데이터 저장
+            saveLeagueDataToStorage();
+        }
+
+        // 경기 결과 편집
+        function editMatchResult(matchIndex) {
+            const groupData = state.leagueResults[state.currentGroupIndex];
+            if (!groupData || !groupData.matches[matchIndex]) return;
+
+            const match = groupData.matches[matchIndex];
+            const newScore = prompt(`${match.player1.name} vs ${match.player2.name}\n\n경기 결과를 입력하세요 (예: 3-1):`, match.score);
+            
+            if (newScore !== null) {
+                updateMatchResult(matchIndex, newScore);
+            }
+        }
+
+
+        // 조편성 이벤트 초기화
+        function initGroupEvents() {
+            if (elements.createGroupsBtn) {
+                elements.createGroupsBtn.addEventListener('click', createGroups);
+            }
+            
+            // 조 선택 모달 이벤트 초기화
+            initGroupSelectModalEvents();
+        }
+
+        // 리그전 이벤트 초기화
+        function initLeagueEvents() {
+            if (elements.gameFormat) {
+                elements.gameFormat.addEventListener('change', (e) => {
+                    state.gameFormat = e.target.value;
+                    saveLeagueDataToStorage();
+                });
+            }
+        }
+
+        // 리그전 데이터 저장
+        function saveLeagueData() {
+            try {
+                saveLeagueDataToStorage();
+                
+                // 파일명 입력 받기
+                const defaultName = `league_${new Date().toISOString().split('T')[0]}`;
+                const fileName = prompt('저장할 파일명을 입력하세요:', defaultName);
+                
+                if (fileName === null) return; // 취소된 경우
+                
+                if (!fileName.trim()) {
+                    showToast('파일명을 입력해주세요.', 'error');
+                    return;
+                }
+                
+                const data = JSON.stringify({
+                    leagueResults: state.leagueResults,
+                    gameFormat: state.gameFormat,
+                    groups: state.groups
+                }, null, 2);
+                
+                const blob = new Blob([data], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName.endsWith('.json') ? fileName : `${fileName}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('리그전 데이터가 저장되었습니다.');
+            } catch (e) {
+                showToast('저장 중 오류가 발생했습니다.', 'error');
+            }
+        }
+
+        // 리그전 데이터 파일에서 불러오기
+        function loadLeagueDataFromFile() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            input.onchange = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = JSON.parse(e.target.result);
+                        
+                        if (data.leagueResults) {
+                            state.leagueResults = data.leagueResults;
+                        }
+                        if (data.gameFormat) {
+                            state.gameFormat = data.gameFormat;
+                            elements.gameFormat.value = data.gameFormat;
+                        }
+                        if (data.groups) {
+                            state.groups = data.groups;
+                            saveGroupsToStorage();
+                        }
+                        
+                        // 화면 업데이트
+                        renderLeagueTab();
+                        saveLeagueDataToStorage();
+                        showToast('리그전 데이터가 불러와졌습니다.');
+                    } catch (e) {
+                        showToast('파일을 읽을 수 없습니다.', 'error');
+                    }
+                };
+                reader.readAsText(file);
+            };
+            input.click();
+        }
+
+        // 리그전 데이터 localStorage 저장
+        function saveLeagueDataToStorage() {
+            try {
+                localStorage.setItem('league_data', JSON.stringify({
+                    leagueResults: state.leagueResults,
+                    gameFormat: state.gameFormat
+                }));
+            } catch (e) {
+                console.error('리그전 데이터 저장 실패:', e);
+            }
+        }
+
+        // 리그전 데이터 localStorage 로드
+        function loadLeagueDataFromStorage() {
+            try {
+                const data = localStorage.getItem('league_data');
+                if (data) {
+                    const parsed = JSON.parse(data);
+                    if (parsed.leagueResults) {
+                        state.leagueResults = parsed.leagueResults;
+                    }
+                    if (parsed.gameFormat) {
+                        state.gameFormat = parsed.gameFormat;
+                        if (elements.gameFormat) {
+                            elements.gameFormat.value = parsed.gameFormat;
+                        }
+                    }
+                }
+            } catch (e) {
+                console.error('리그전 데이터 로드 실패:', e);
+            }
+        }
+
+        // 앱 초기화
+        function init() {
+            try {
+                initElements();
+                loadFromStorage();
+                loadGroupsFromStorage();
+                loadLeagueDataFromStorage();
+                initEvents();
+                
+                // 초기 포커스
+                setTimeout(() => elements.nameInput.focus(), 100);
+                
+                console.log('앱 초기화 완료');
+            } catch (e) {
+                console.error('초기화 실패:', e);
+            }
+        }
+
+        // 조편성 기능들
+        function createGroups() {
+            const groupCount = parseInt(elements.groupCount.value);
+            
+            if (state.players.length === 0) {
+                showToast('등록된 선수가 없습니다.', 'error');
+                return;
+            }
+            
+            state.groups = [];
+            for (let i = 0; i < groupCount; i++) {
+                state.groups.push({ players: [] });
+            }
+            
+            renderGroups();
+            renderUnassignedPlayers();
+            saveGroupsToStorage();
+            showToast(`${groupCount}개 조가 생성되었습니다.`);
+        }
+
+        function renderGroups() {
+            const container = elements.groupsContainer;
+            
+            if (state.players.length === 0) {
+                container.innerHTML = `
+                    <div class="drop-zone" style="grid-column: 1 / -1;">
+                        <i class="fas fa-user-plus" style="font-size: 24px; margin-bottom: 8px; display: block; color: var(--text-light);"></i>
+                        <p style="margin: 0; color: var(--text-light);">먼저 선수등록 탭에서 선수를 등록해주세요</p>
+                    </div>
+                `;
+            } else if (state.groups.length === 0) {
+                container.innerHTML = `
+                    <div class="drop-zone" style="grid-column: 1 / -1;">
+                        <i class="fas fa-layer-group" style="font-size: 24px; margin-bottom: 8px; display: block;"></i>
+                        <p style="margin: 0;">조 개수를 설정하고 '조 생성' 버튼을 클릭하세요</p>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = state.groups.map((group, index) => `
+                    <div class="group-card" data-group="${index}">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                            <h4 style="font-size: 16px; font-weight: 600; color: var(--text); margin: 0;">
+                                ${index + 1}조 (${group.players.length}명)
+                            </h4>
+                            <button onclick="removeGroup(${index})" style="color: #dc2626; background: none; border: none; cursor: pointer; padding: 4px;">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <div class="drop-zone" data-group="${index}">
+                            ${group.players.length === 0 ? 
+                                '<p style="margin: 0; color: var(--text-light); text-align: center; padding: 20px;">빈 조</p>' :
+                                group.players.map(player => `
+                                    <div class="player-item" data-player="${player.id}" onclick="selectPlayerForGroup('${player.id}')">
+                                        <div>
+                                            <span style="font-weight: 500; font-size: 14px;">${player.name}</span>
+                                            <br>
+                                            <span class="badge" style="font-size: 11px;">${player.level}</span>
+                                        </div>
+                                        <i class="fas fa-chevron-right" style="color: var(--text-light); font-size: 12px;"></i>
+                                    </div>
+                                `).join('')
+                            }
+                        </div>
+                    </div>
+                `).join('');
+                
+                // 조편성이 완료되면 자동으로 리그전 데이터 생성
+                if (isGroupingCompleted()) {
+                    generateLeagueData();
+                    showToast('조편성이 완료되었습니다! 리그전 탭에서 경기를 진행하세요.', 'success');
+                }
+            }
+        }
+
+        function renderUnassignedPlayers() {
+            const container = elements.unassignedPlayers;
+            const unassignedPlayers = getUnassignedPlayers();
+            
+            elements.unassignedCount.textContent = unassignedPlayers.length;
+            
+            if (state.players.length === 0) {
+                container.innerHTML = '<p style="margin: 0; color: var(--text-light); text-align: center; padding: 20px;">먼저 선수등록 탭에서 선수를 등록해주세요</p>';
+            } else if (state.groups.length === 0) {
+                // 조가 없어도 등록된 선수는 표시 (클릭 불가능)
+                container.innerHTML = state.players.map(player => `
+                    <div class="player-item" style="opacity: 0.6; cursor: not-allowed;" title="조를 먼저 생성해주세요">
+                        <div>
+                            <span style="font-weight: 500; font-size: 16px;">${player.name}</span>
+                            <br>
+                            <span class="badge" style="font-size: 12px;">${player.level}</span>
+                        </div>
+                        <i class="fas fa-lock" style="color: var(--text-light); font-size: 14px;"></i>
+                    </div>
+                `).join('');
+            } else if (unassignedPlayers.length === 0) {
+                container.innerHTML = '<p style="margin: 0; color: var(--text-light); text-align: center; padding: 20px;">모든 선수가 편성되었습니다!</p>';
+            } else {
+                container.innerHTML = unassignedPlayers.map(player => `
+                    <div class="player-item" data-player="${player.id}" onclick="selectPlayerForGroup('${player.id}')">
+                        <div>
+                            <span style="font-weight: 500; font-size: 16px;">${player.name}</span>
+                            <br>
+                            <span class="badge" style="font-size: 12px;">${player.level}</span>
+                        </div>
+                        <i class="fas fa-chevron-right" style="color: var(--text-light); font-size: 14px;"></i>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function getUnassignedPlayers() {
+            const assignedPlayerIds = new Set();
+            state.groups.forEach(group => {
+                group.players.forEach(player => {
+                    assignedPlayerIds.add(player.id);
+                });
+            });
+            
+            return state.players.filter(player => !assignedPlayerIds.has(player.id));
+        }
+
+        let selectedPlayerId = null;
+
+        function selectPlayerForGroup(playerId) {
+            if (state.groups.length === 0) {
+                showToast('먼저 조를 생성해주세요.', 'error');
+                return;
+            }
+            
+            selectedPlayerId = playerId;
+            const player = state.players.find(p => p.id == playerId);
+            
+            if (!player) return;
+            
+            // 조 선택 모달 표시
+            showGroupSelectModal(player);
+        }
+
+        function showGroupSelectModal(player) {
+            elements.selectedPlayerName.textContent = player.name;
+            
+            // 조 선택 카드들 생성
+            const groupCards = state.groups.map((group, index) => {
+                const currentGroupIndex = group.players.findIndex(p => p.id == player.id);
+                const isCurrentGroup = currentGroupIndex !== -1;
+                
+                return `
+                    <div class="group-option ${isCurrentGroup ? 'selected' : ''}" onclick="assignPlayerToGroup(${index})" data-group="${index}">
+                        <div style="font-size: 18px; font-weight: 600; margin-bottom: 8px;">
+                            ${index + 1}조
+                        </div>
+                        <div style="font-size: 14px; color: var(--text-light); margin-bottom: 12px;">
+                            ${group.players.length}명
+                        </div>
+                        <div style="font-size: 12px; color: var(--text-light);">
+                            ${group.players.length === 0 ? '빈 조' : 
+                              group.players.slice(0, 3).map(p => p.name).join(', ') + 
+                              (group.players.length > 3 ? '...' : '')}
+                        </div>
+                        ${isCurrentGroup ? '<div style="margin-top: 8px; font-size: 12px; color: var(--green); font-weight: 500;">현재 위치</div>' : ''}
+                    </div>
+                `;
+            }).join('');
+            
+            elements.groupSelectContainer.innerHTML = groupCards;
+            elements.groupSelectModal.style.display = 'flex';
+        }
+
+        function closeGroupSelectModal() {
+            elements.groupSelectModal.style.display = 'none';
+            selectedPlayerId = null;
+        }
+
+        // 모달 외부 클릭 시 닫기
+        function initGroupSelectModalEvents() {
+            if (elements.groupSelectModal) {
+                elements.groupSelectModal.addEventListener('click', (e) => {
+                    if (e.target === elements.groupSelectModal) {
+                        closeGroupSelectModal();
+                    }
+                });
+            }
+            
+            // ESC 키로 모달 닫기
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && elements.groupSelectModal.style.display === 'flex') {
+                    closeGroupSelectModal();
+                }
+            });
+        }
+
+        function assignPlayerToGroup(targetGroupIndex) {
+            if (!selectedPlayerId) return;
+            
+            const player = state.players.find(p => p.id == selectedPlayerId);
+            if (!player) return;
+            
+            // 기존 조에서 선수 제거
+            state.groups.forEach(group => {
+                const index = group.players.findIndex(p => p.id == selectedPlayerId);
+                if (index !== -1) {
+                    group.players.splice(index, 1);
+                }
+            });
+            
+            // 새 조에 선수 추가
+            state.groups[targetGroupIndex].players.push(player);
+            
+            renderGroups();
+            renderUnassignedPlayers();
+            saveGroupsToStorage();
+            
+            // 모달 닫기
+            closeGroupSelectModal();
+            
+            showToast(`${player.name} 선수가 ${targetGroupIndex + 1}조로 이동되었습니다.`);
+        }
+
+        function removeGroup(index) {
+            if (!confirm('이 조를 삭제하시겠습니까?')) return;
+            
+            state.groups.splice(index, 1);
+            renderGroups();
+            renderUnassignedPlayers();
+            saveGroupsToStorage();
+            showToast('조가 삭제되었습니다.');
+        }
+
+
+        // 리그전 데이터 생성
+        function generateLeagueData() {
+            state.leagueResults = {};
+            
+            state.groups.forEach((group, groupIndex) => {
+                if (group.players && group.players.length > 0) {
+                    const players = group.players;
+                    const matches = [];
+                    
+                    // 모든 선수 간의 경기 생성 (랜덤 순서)
+                    for (let i = 0; i < players.length; i++) {
+                        for (let j = i + 1; j < players.length; j++) {
+                            matches.push({
+                                player1: players[i],
+                                player2: players[j],
+                                score: '-',
+                                winner: null
+                            });
+                        }
+                    }
+                    
+                    // 경기 순서 랜덤화
+                    for (let i = matches.length - 1; i > 0; i--) {
+                        const j = Math.floor(Math.random() * (i + 1));
+                        [matches[i], matches[j]] = [matches[j], matches[i]];
+                    }
+                    
+                    state.leagueResults[groupIndex] = {
+                        matches: matches,
+                        players: players
+                    };
+                }
+            });
+            
+            // 리그전 데이터 저장
+            saveLeagueDataToStorage();
+        }
+
+
+        function saveGroupsToStorage() {
+            try {
+                localStorage.setItem('tournament_groups', JSON.stringify(state.groups));
+            } catch (e) {
+                console.error('조편성 데이터 저장 실패:', e);
+            }
+        }
+
+        function loadGroupsFromStorage() {
+            try {
+                const data = localStorage.getItem('tournament_groups');
+                if (data) {
+                    state.groups = JSON.parse(data);
+                }
+            } catch (e) {
+                console.error('조편성 데이터 로드 실패:', e);
+            }
+        }
+
+
+        // 전역 함수
+        window.deletePlayer = deletePlayer;
+        window.editPlayer = editPlayer;
+        window.editName = editName;
+        window.editLevel = editLevel;
+        window.switchTab = switchTab;
+        window.createGroups = createGroups;
+        window.selectPlayerForGroup = selectPlayerForGroup;
+        window.assignPlayerToGroup = assignPlayerToGroup;
+        window.removeGroup = removeGroup;
+        window.closeGroupSelectModal = closeGroupSelectModal;
+        window.switchToGroup = switchToGroup;
+        window.updateMatchResult = updateMatchResult;
+        window.updateMatchScore = updateMatchScore;
+        window.editMatchResult = editMatchResult;
+        window.saveLeagueData = saveLeagueData;
+        window.loadLeagueData = loadLeagueDataFromFile;
+
+        // 앱 시작
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    </script>
+</body>
+</html>
